@@ -18,112 +18,125 @@
  */
 
 import { Component, OnInit } from "@angular/core";
-import { firstValueFrom } from "rxjs";
-import { ActionType, EntityType, HubService } from "../../service/hub.service";
+import { NgIf } from "@angular/common";
+import { of } from "rxjs";
+import { HttpErrorResponse } from "@angular/common/http";
+import { catchError } from "rxjs/operators";
 import { UntilDestroy, untilDestroyed } from "@ngneat/until-destroy";
-import { Router } from "@angular/router";
-import { SearchService } from "../../../dashboard/service/user/search.service";
-import { DashboardEntry } from "../../../dashboard/type/dashboard-entry";
-import { HOME, HUB_DATASET_RESULT, HUB_WORKFLOW_RESULT } from "../../../app-routing.constant";
+import { NzButtonModule } from "ng-zorro-antd/button";
+import { NzDrawerModule } from "ng-zorro-antd/drawer";
+import { ActivatedRoute } from "@angular/router";
 import { UserService } from "../../../common/service/user/user.service";
-import { BrowseSectionComponent } from "../browse-section/browse-section.component";
+import { AdminSettingsService } from "../../../dashboard/service/admin/settings/admin-settings.service";
+import { PageBlocksComponent } from "../page-blocks/page-blocks.component";
+import { PageBlocksEditorComponent } from "../page-blocks/page-blocks-editor.component";
+import { PageBlocksConfig, parsePageBlocksConfig } from "../page-blocks/page-blocks.types";
+
+export const LANDING_PAGE_BLOCKS_SETTING_KEY = "landing_page_blocks";
+
+export const DEFAULT_LANDING_PAGE_CONFIG: PageBlocksConfig = {
+  schemaVersion: 1,
+  blocks: [
+    { type: "content", config: { markdown: "# Texera Hub" }, layout: { spaceTop: "sm" } },
+    {
+      type: "stats",
+      config: {
+        template:
+          "Join our community to explore public workflows, collaborate with others, and enhance your data analytics capabilities. Access {workflows} and {datasets} provided by Texera and our community.",
+        counters: [
+          { key: "workflows", entity: "workflow", label: "workflows" },
+          { key: "datasets", entity: "dataset", label: "datasets" },
+        ],
+        align: "left",
+        emphasis: "muted",
+      },
+    },
+    { type: "workflow-list", config: { title: "Top Loved Workflows", source: "top-loved" } },
+    { type: "workflow-list", config: { title: "Top Cloned Workflows", source: "top-cloned" } },
+    { type: "dataset-list", config: { title: "Top Loved Datasets", source: "top-loved" } },
+  ],
+};
+
+function cloneConfig(config: PageBlocksConfig): PageBlocksConfig {
+  return JSON.parse(JSON.stringify(config)) as PageBlocksConfig;
+}
 
 @UntilDestroy()
 @Component({
   selector: "texera-landing-page",
   templateUrl: "./landing-page.component.html",
   styleUrls: ["./landing-page.component.scss"],
-  imports: [BrowseSectionComponent],
+  imports: [NgIf, NzButtonModule, NzDrawerModule, PageBlocksComponent, PageBlocksEditorComponent],
 })
 export class LandingPageComponent implements OnInit {
-  public isLogin = this.userService.isLogin();
   public currentUid = this.userService.getCurrentUser()?.uid;
-  public workflowCount: number = 0;
-  public datasetCount: number = 0;
-  public topLovedWorkflows: DashboardEntry[] = [];
-  public topClonedWorkflows: DashboardEntry[] = [];
-  public topLovedDatasets: DashboardEntry[] = [];
+  public config: PageBlocksConfig = cloneConfig(DEFAULT_LANDING_PAGE_CONFIG);
+  // Editing is entered from Admin Settings, which routes here with ?edit=1.
+  // The flag is only honoured for administrators.
+  public canEdit = false;
+  public editorVisible = false;
+  public saving = false;
+  public saveMessage = "";
 
   constructor(
-    private hubService: HubService,
-    private router: Router,
-    private searchService: SearchService,
-    private userService: UserService
+    private userService: UserService,
+    private adminSettingsService: AdminSettingsService,
+    private route: ActivatedRoute
   ) {
     this.userService
       .userChanged()
       .pipe(untilDestroyed(this))
       .subscribe(() => {
-        this.isLogin = this.userService.isLogin();
         this.currentUid = this.userService.getCurrentUser()?.uid;
       });
   }
 
   ngOnInit(): void {
-    this.getWorkflowCount();
-    this.loadTops();
-  }
+    this.route.queryParamMap.pipe(untilDestroyed(this)).subscribe(params => {
+      this.canEdit = params.get("edit") === "1" && this.userService.isAdmin();
+      this.editorVisible = this.canEdit;
+    });
 
-  async loadTops() {
-    try {
-      const [workflowEntries, datasetEntries] = await Promise.all([
-        this.getTopLovedEntries(EntityType.Workflow, [ActionType.Like, ActionType.Clone]),
-        this.getTopLovedEntries(EntityType.Dataset, [ActionType.Like]),
-      ]);
-
-      this.topLovedWorkflows = workflowEntries["like"] || [];
-      this.topClonedWorkflows = workflowEntries["clone"] || [];
-      this.topLovedDatasets = datasetEntries["like"] || [];
-    } catch (error) {
-      console.error("Failed to load top entries:", error);
-    }
-  }
-
-  getWorkflowCount(): void {
-    this.hubService
-      .getCount(EntityType.Workflow)
-      .pipe(untilDestroyed(this))
-      .subscribe((count: number) => {
-        this.workflowCount = count;
-      });
-    this.hubService
-      .getCount(EntityType.Dataset)
-      .pipe(untilDestroyed(this))
-      .subscribe((count: number) => {
-        this.datasetCount = count;
+    this.adminSettingsService
+      .getPublicSetting(LANDING_PAGE_BLOCKS_SETTING_KEY)
+      .pipe(
+        catchError(() => of(null)),
+        untilDestroyed(this)
+      )
+      .subscribe(value => {
+        if (!value) {
+          return;
+        }
+        const parsed = parsePageBlocksConfig(value);
+        if (parsed) {
+          this.config = parsed;
+        }
       });
   }
 
-  public async getTopLovedEntries(
-    entityType: EntityType,
-    actionTypes: ActionType[]
-  ): Promise<{ [actionType: string]: DashboardEntry[] }> {
-    const topsMap = await firstValueFrom(this.hubService.getTops(entityType, actionTypes, this.currentUid));
-
-    const result: { [key: string]: DashboardEntry[] } = {};
-    for (const act of actionTypes) {
-      const items = topsMap[act] || [];
-      result[act] = await firstValueFrom(
-        this.searchService.extendSearchResultsWithHubActivityInfo(items, true, ["access"])
-      );
-    }
-    return result;
+  onConfigReplaced(config: PageBlocksConfig): void {
+    this.config = config;
   }
 
-  navigateToSearch(type: string): void {
-    let path: string;
+  onResetRequested(): void {
+    this.config = cloneConfig(DEFAULT_LANDING_PAGE_CONFIG);
+  }
 
-    switch (type) {
-      case "workflow":
-        path = HUB_WORKFLOW_RESULT;
-        break;
-      case "dataset":
-        path = HUB_DATASET_RESULT;
-        break;
-      default:
-        path = HOME;
-    }
-
-    this.router.navigate([path]);
+  onSaveRequested(): void {
+    this.saving = true;
+    this.saveMessage = "";
+    this.adminSettingsService
+      .updateSetting(LANDING_PAGE_BLOCKS_SETTING_KEY, JSON.stringify(this.config))
+      .pipe(untilDestroyed(this))
+      .subscribe({
+        next: () => {
+          this.saving = false;
+          this.saveMessage = "Saved. Every visitor now sees this page.";
+        },
+        error: (err: unknown) => {
+          this.saving = false;
+          this.saveMessage = `Could not save: ${err instanceof HttpErrorResponse ? err.status + " " + err.statusText : String(err)}`;
+        },
+      });
   }
 }

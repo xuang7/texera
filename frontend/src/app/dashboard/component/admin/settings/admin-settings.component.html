@@ -21,6 +21,28 @@
   <h2 class="page-title">General Settings</h2>
 </nz-card>
 
+<nz-card nzTitle="Pages">
+  <div class="upload-row">
+    <span>Landing page:</span>
+    <button
+      nz-button
+      (click)="editPage('/home')">
+      Edit page
+    </button>
+  </div>
+  <div class="upload-row">
+    <span>About page:</span>
+    <button
+      nz-button
+      (click)="editPage('/about')">
+      Edit page
+    </button>
+  </div>
+  <div class="help-text">
+    Opens the page with its editor, where you can compose it from blocks or supply your own HTML.
+  </div>
+</nz-card>
+
 <nz-card nzTitle="Branding">
   <div class="upload-row">
     <span>Logo:</span>

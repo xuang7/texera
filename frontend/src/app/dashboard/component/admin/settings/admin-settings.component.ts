@@ -18,6 +18,7 @@
  */
 
 import { Component, OnInit } from "@angular/core";
+import { Router } from "@angular/router";
 import { AdminSettingsService } from "../../../service/admin/settings/admin-settings.service";
 import { NzMessageService } from "ng-zorro-antd/message";
 import { NotificationService } from "../../../../common/service/notification/notification.service";
@@ -100,6 +101,7 @@ export class AdminSettingsComponent implements OnInit {
   private settingsLoaded = false;
 
   constructor(
+    private router: Router,
     private adminSettingsService: AdminSettingsService,
     private message: NzMessageService,
     private notificationService: NotificationService
@@ -317,5 +319,10 @@ export class AdminSettingsComponent implements OnInit {
 
     this.notificationService.info("Resetting result panel settings...");
     setTimeout(() => window.location.reload(), this.RELOAD_DELAY);
+  }
+
+  /** Opens a page in edit mode; the page itself checks the admin role. */
+  editPage(path: string): void {
+    this.router.navigate([path], { queryParams: { edit: 1 } });
   }
 }

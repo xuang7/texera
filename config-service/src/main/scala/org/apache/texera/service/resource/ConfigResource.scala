@@ -198,6 +198,16 @@ class ConfigResource {
         .entity(s"Unknown setting key '$keyParam'")
         .build()
     }
+    // Page composition values are documents served to anonymous visitors, so
+    // their shape and size are checked here instead of relying on whatever
+    // client produced them.
+    if (PageConfigValidator.PageConfigKeys.contains(keyParam)) {
+      PageConfigValidator.validate(setting.settingValue) match {
+        case Some(reason) =>
+          return Response.status(Response.Status.BAD_REQUEST).entity(reason).build()
+        case None => ()
+      }
+    }
     SiteSettings.upsert(ctx, keyParam, setting.settingValue, currentUser.getName)
     Response.ok().build()
   }

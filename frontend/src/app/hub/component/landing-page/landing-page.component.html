@@ -18,43 +18,36 @@
 -->
 
 <div class="landing-page-container">
-  <div class="section-intro">
-    <div class="section-intro-text">
-      <h1>Texera Hub</h1>
-      <p>
-        Join our community to explore public workflows, collaborate with others, and enhance your data analytics
-        capabilities. Access
-        <a
-          href="javascript:void(0)"
-          (click)="navigateToSearch('workflow')">
-          {{workflowCount}} workflows
-        </a>
-        and
-        <a
-          href="javascript:void(0)"
-          (click)="navigateToSearch('dataset')">
-          {{datasetCount}} datasets
-        </a>
-        provided by Texera and our community.
-      </p>
-    </div>
-  </div>
-
-  <div>
-    <texera-browse-section
-      [entities]="topLovedWorkflows"
-      sectionTitle="Top Loved Workflows"
-      [currentUid]="currentUid">
-    </texera-browse-section>
-    <texera-browse-section
-      [entities]="topClonedWorkflows"
-      sectionTitle="Top Cloned Workflows"
-      [currentUid]="currentUid">
-    </texera-browse-section>
-    <texera-browse-section
-      [entities]="topLovedDatasets"
-      sectionTitle="Top Loved Datasets"
-      [currentUid]="currentUid">
-    </texera-browse-section>
-  </div>
+  <texera-page-blocks
+    [config]="config"
+    [currentUid]="currentUid">
+  </texera-page-blocks>
 </div>
+
+<button
+  *ngIf="canEdit"
+  nz-button
+  nzType="primary"
+  class="proto-edit-button"
+  (click)="editorVisible = true">
+  Edit page
+</button>
+
+<nz-drawer
+  *ngIf="canEdit"
+  [nzVisible]="editorVisible"
+  nzTitle="Page blocks (prototype)"
+  [nzWidth]="480"
+  [nzMask]="false"
+  (nzOnClose)="editorVisible = false">
+  <ng-container *nzDrawerContent>
+    <texera-page-blocks-editor
+      [config]="config"
+      [saving]="saving"
+      [saveMessage]="saveMessage"
+      (configReplaced)="onConfigReplaced($event)"
+      (resetRequested)="onResetRequested()"
+      (saveRequested)="onSaveRequested()">
+    </texera-page-blocks-editor>
+  </ng-container>
+</nz-drawer>
