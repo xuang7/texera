@@ -34,10 +34,7 @@ interface Segment {
 @Component({
   selector: "texera-stats-block",
   template: `
-    <p
-      class="stats-block"
-      [class.centered]="config.align !== 'left'"
-      [class.muted]="config.emphasis === 'muted'">
+    <p class="stats-block">
       <ng-container *ngFor="let segment of segments">
         <a
           *ngIf="segment.counter; else plain"
@@ -50,24 +47,17 @@ interface Segment {
   `,
   styles: [
     `
+      /* Matches the lead paragraph the landing page has always used. */
       .stats-block {
-        width: 100%;
-        font-size: 16px;
-        margin: 4px 0 12px;
-      }
-      .stats-block.muted {
         max-width: 500px;
         color: grey;
         font-size: 13px;
         font-weight: 300;
         margin: 0 0 20px;
       }
-      .stats-block.centered {
-        text-align: center;
-      }
       .stats-block a {
-        color: var(--texera-page-accent, #1890ff);
         cursor: pointer;
+        color: #1890ff;
       }
     `,
   ],

@@ -37,7 +37,7 @@ export const LANDING_PAGE_BLOCKS_SETTING_KEY = "landing_page_blocks";
 export const DEFAULT_LANDING_PAGE_CONFIG: PageBlocksConfig = {
   schemaVersion: 1,
   blocks: [
-    { type: "content", config: { markdown: "# Texera Hub" }, layout: { spaceTop: "sm" } },
+    { type: "content", config: { markdown: "# Texera Hub" } },
     {
       type: "stats",
       config: {
@@ -47,8 +47,6 @@ export const DEFAULT_LANDING_PAGE_CONFIG: PageBlocksConfig = {
           { key: "workflows", entity: "workflow", label: "workflows" },
           { key: "datasets", entity: "dataset", label: "datasets" },
         ],
-        align: "left",
-        emphasis: "muted",
       },
     },
     { type: "workflow-list", config: { title: "Top Loved Workflows", source: "top-loved" } },

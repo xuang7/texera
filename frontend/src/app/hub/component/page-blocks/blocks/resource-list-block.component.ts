@@ -55,7 +55,7 @@ import { ResourceListBlockConfig } from "../page-blocks.types";
         font-size: 24px;
         font-weight: 600;
         margin: 8px 0 4px;
-        color: var(--texera-page-heading-color, inherit);
+        color: inherit;
       }
       .list-description {
         color: grey;

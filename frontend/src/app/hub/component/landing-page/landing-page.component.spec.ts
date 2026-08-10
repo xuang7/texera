@@ -18,192 +18,80 @@
  */
 
 import { ComponentFixture, TestBed } from "@angular/core/testing";
-import { Router } from "@angular/router";
 import { RouterTestingModule } from "@angular/router/testing";
 import { of, throwError } from "rxjs";
 import { vi } from "vitest";
 
-import { LandingPageComponent } from "./landing-page.component";
-import { ActionType, EntityType, HubService } from "../../service/hub.service";
-import { SearchService } from "../../../dashboard/service/user/search.service";
+import { DEFAULT_LANDING_PAGE_CONFIG, LandingPageComponent } from "./landing-page.component";
 import { UserService } from "../../../common/service/user/user.service";
 import { StubUserService } from "../../../common/service/user/stub-user.service";
-import { WorkflowPersistService } from "../../../common/service/workflow-persist/workflow-persist.service";
-import { DatasetService } from "../../../dashboard/service/user/dataset/dataset.service";
-import { HOME, HUB_DATASET_RESULT, HUB_WORKFLOW_RESULT } from "../../../app-routing.constant";
-import { commonTestProviders } from "../../../common/testing/test-utils";
+import { AdminSettingsService } from "../../../dashboard/service/admin/settings/admin-settings.service";
 
 describe("LandingPageComponent", () => {
-  let component: LandingPageComponent;
   let fixture: ComponentFixture<LandingPageComponent>;
-  let hubServiceStub: {
-    getCount: ReturnType<typeof vi.fn>;
-    getTops: ReturnType<typeof vi.fn>;
-  };
-  let searchServiceStub: {
-    extendSearchResultsWithHubActivityInfo: ReturnType<typeof vi.fn>;
-  };
-  let userService: StubUserService;
-  let routerNavigateSpy: ReturnType<typeof vi.fn>;
+  let component: LandingPageComponent;
+  let settings: { getPublicSetting: ReturnType<typeof vi.fn>; updateSetting: ReturnType<typeof vi.fn> };
 
-  // Workflow tops are returned for both Like and Clone; dataset tops for Like only.
-  // Each call to `extendSearchResultsWithHubActivityInfo` is given a tag so the
-  // tests can assert which action bucket each enriched payload landed in.
-  const workflowLikeItems = [{ id: "wf-like-item" }] as any;
-  const workflowCloneItems = [{ id: "wf-clone-item" }] as any;
-  const datasetLikeItems = [{ id: "ds-like-item" }] as any;
-  const workflowLikeEnriched = [{ id: "wf-like-enriched" }] as any;
-  const workflowCloneEnriched = [{ id: "wf-clone-enriched" }] as any;
-  const datasetLikeEnriched = [{ id: "ds-like-enriched" }] as any;
-
-  function configureModule() {
-    hubServiceStub = {
-      getCount: vi.fn((entityType: EntityType) => {
-        if (entityType === EntityType.Workflow) return of(42);
-        if (entityType === EntityType.Dataset) return of(7);
-        return of(0);
-      }),
-      getTops: vi.fn((entityType: EntityType, _actions: ActionType[], _uid?: number) => {
-        if (entityType === EntityType.Workflow) {
-          return of({ [ActionType.Like]: workflowLikeItems, [ActionType.Clone]: workflowCloneItems });
-        }
-        return of({ [ActionType.Like]: datasetLikeItems });
-      }),
-    };
-
-    searchServiceStub = {
-      extendSearchResultsWithHubActivityInfo: vi.fn((items: any[]) => {
-        if (items === workflowLikeItems) return of(workflowLikeEnriched);
-        if (items === workflowCloneItems) return of(workflowCloneEnriched);
-        if (items === datasetLikeItems) return of(datasetLikeEnriched);
-        return of([]);
-      }),
-    };
-
-    TestBed.configureTestingModule({
-      imports: [LandingPageComponent, RouterTestingModule.withRoutes([])],
+  const configure = async () => {
+    await TestBed.configureTestingModule({
+      imports: [LandingPageComponent, RouterTestingModule],
       providers: [
-        { provide: HubService, useValue: hubServiceStub },
-        { provide: SearchService, useValue: searchServiceStub },
         { provide: UserService, useClass: StubUserService },
-        { provide: WorkflowPersistService, useValue: {} },
-        { provide: DatasetService, useValue: {} },
-        ...commonTestProviders,
+        { provide: AdminSettingsService, useValue: settings },
       ],
-    });
-
-    userService = TestBed.inject(UserService) as unknown as StubUserService;
-    const router = TestBed.inject(Router);
-    routerNavigateSpy = vi.fn().mockResolvedValue(true);
-    router.navigate = routerNavigateSpy as any;
-  }
-
-  function build() {
+    }).compileComponents();
     fixture = TestBed.createComponent(LandingPageComponent);
     component = fixture.componentInstance;
-  }
+    fixture.detectChanges();
+  };
 
   beforeEach(() => {
-    configureModule();
+    settings = {
+      getPublicSetting: vi.fn().mockReturnValue(of(null)),
+      updateSetting: vi.fn().mockReturnValue(of(void 0)),
+    };
   });
 
-  it("should create", () => {
-    build();
-    expect(component).toBeTruthy();
+  it("renders the shipped layout when no configuration is stored", async () => {
+    await configure();
+    expect(component.config).toEqual(DEFAULT_LANDING_PAGE_CONFIG);
   });
 
-  it("updates isLogin and currentUid when userChanged() emits", () => {
-    build();
-    // Emit a logged-out state.
-    userService.user = undefined;
-    userService.userChangeSubject.next(undefined);
-    expect(component.isLogin).toBe(false);
-    expect(component.currentUid).toBeUndefined();
-
-    // Emit a logged-in state.
-    const newUser = { uid: 99, name: "x", email: "x@x", role: "REGULAR" } as any;
-    userService.user = newUser;
-    userService.userChangeSubject.next(newUser);
-    expect(component.isLogin).toBe(true);
-    expect(component.currentUid).toBe(99);
+  it("renders a stored configuration", async () => {
+    const stored = { schemaVersion: 1, blocks: [{ type: "content", config: { markdown: "# Project A" } }] };
+    settings.getPublicSetting.mockReturnValue(of(JSON.stringify(stored)));
+    await configure();
+    expect(component.config.blocks).toHaveLength(1);
+    expect(component.config.blocks[0].type).toBe("content");
   });
 
-  it("ngOnInit invokes getWorkflowCount and loadTops", () => {
-    build();
-    const countSpy = vi.spyOn(component, "getWorkflowCount");
-    const loadSpy = vi.spyOn(component, "loadTops").mockResolvedValue(undefined as any);
-    component.ngOnInit();
-    expect(countSpy).toHaveBeenCalledTimes(1);
-    expect(loadSpy).toHaveBeenCalledTimes(1);
+  it("falls back to the shipped layout when the stored value cannot be parsed", async () => {
+    settings.getPublicSetting.mockReturnValue(of("not json"));
+    await configure();
+    expect(component.config).toEqual(DEFAULT_LANDING_PAGE_CONFIG);
   });
 
-  it("getWorkflowCount populates workflowCount and datasetCount from HubService.getCount", () => {
-    build();
-    component.getWorkflowCount();
-    expect(hubServiceStub.getCount).toHaveBeenCalledWith(EntityType.Workflow);
-    expect(hubServiceStub.getCount).toHaveBeenCalledWith(EntityType.Dataset);
-    expect(component.workflowCount).toBe(42);
-    expect(component.datasetCount).toBe(7);
+  it("falls back to the shipped layout when the settings request fails", async () => {
+    settings.getPublicSetting.mockReturnValue(throwError(() => new Error("offline")));
+    await configure();
+    expect(component.config).toEqual(DEFAULT_LANDING_PAGE_CONFIG);
   });
 
-  it("loadTops resolves workflow Like/Clone and dataset Like buckets", async () => {
-    build();
-    await component.loadTops();
-
-    expect(hubServiceStub.getTops).toHaveBeenCalledWith(
-      EntityType.Workflow,
-      [ActionType.Like, ActionType.Clone],
-      component.currentUid
-    );
-    expect(hubServiceStub.getTops).toHaveBeenCalledWith(EntityType.Dataset, [ActionType.Like], component.currentUid);
-
-    expect(component.topLovedWorkflows).toBe(workflowLikeEnriched);
-    expect(component.topClonedWorkflows).toBe(workflowCloneEnriched);
-    expect(component.topLovedDatasets).toBe(datasetLikeEnriched);
+  it("keeps an unknown block as a placeholder rather than dropping the page", async () => {
+    const stored = { schemaVersion: 1, blocks: [{ type: "no-such-block", config: {} }] };
+    settings.getPublicSetting.mockReturnValue(of(JSON.stringify(stored)));
+    await configure();
+    expect(component.config.blocks[0].type).toBe("unsupported");
   });
 
-  it("loadTops swallows errors and logs them via console.error", async () => {
-    hubServiceStub.getTops.mockReturnValueOnce(throwError(() => new Error("boom")));
-    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
-    build();
-    await component.loadTops();
-    expect(errorSpy).toHaveBeenCalledWith("Failed to load top entries:", expect.any(Error));
-    // Arrays remain at their initial empty state.
-    expect(component.topLovedWorkflows).toEqual([]);
-    expect(component.topClonedWorkflows).toEqual([]);
-    expect(component.topLovedDatasets).toEqual([]);
-    errorSpy.mockRestore();
+  it("hides the editor from visitors who are not administrators", async () => {
+    await configure();
+    expect(component.canEdit).toBe(false);
   });
 
-  it("getTopLovedEntries extends each action's items with SearchService and returns a map keyed by action", async () => {
-    build();
-    const result = await component.getTopLovedEntries(EntityType.Workflow, [ActionType.Like, ActionType.Clone]);
-
-    expect(searchServiceStub.extendSearchResultsWithHubActivityInfo).toHaveBeenCalledWith(workflowLikeItems, true, [
-      "access",
-    ]);
-    expect(searchServiceStub.extendSearchResultsWithHubActivityInfo).toHaveBeenCalledWith(workflowCloneItems, true, [
-      "access",
-    ]);
-    expect(result[ActionType.Like]).toBe(workflowLikeEnriched);
-    expect(result[ActionType.Clone]).toBe(workflowCloneEnriched);
-  });
-
-  it("navigateToSearch routes to the workflow hub result for 'workflow'", () => {
-    build();
-    component.navigateToSearch("workflow");
-    expect(routerNavigateSpy).toHaveBeenCalledWith([HUB_WORKFLOW_RESULT]);
-  });
-
-  it("navigateToSearch routes to the dataset hub result for 'dataset'", () => {
-    build();
-    component.navigateToSearch("dataset");
-    expect(routerNavigateSpy).toHaveBeenCalledWith([HUB_DATASET_RESULT]);
-  });
-
-  it("navigateToSearch routes to the dashboard home for an unknown type", () => {
-    build();
-    component.navigateToSearch("something-else");
-    expect(routerNavigateSpy).toHaveBeenCalledWith([HOME]);
+  it("stores the current configuration when saving", async () => {
+    await configure();
+    component.onSaveRequested();
+    expect(settings.updateSetting).toHaveBeenCalledWith("landing_page_blocks", JSON.stringify(component.config));
   });
 });

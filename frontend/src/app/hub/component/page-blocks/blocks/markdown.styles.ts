@@ -34,13 +34,13 @@ export const MARKDOWN_BLOCK_STYLES = `
     font-weight: bold;
     line-height: 1.2;
     margin: 0;
-    color: var(--texera-page-heading-color, inherit);
+    color: inherit;
   }
   :host ::ng-deep markdown h2 {
     font-size: 26px;
     font-weight: 600;
     margin: 20px 0 10px;
-    color: var(--texera-page-heading-color, inherit);
+    color: inherit;
   }
   :host ::ng-deep markdown h3 {
     font-size: 18px;
@@ -59,12 +59,12 @@ export const MARKDOWN_BLOCK_STYLES = `
     margin-bottom: 6px;
   }
   :host ::ng-deep markdown a {
-    color: var(--texera-page-accent, #1890ff);
+    color: #1890ff;
   }
   :host ::ng-deep markdown blockquote {
     margin: 0 0 12px;
     padding: 8px 16px;
-    border-left: 3px solid var(--texera-page-accent, #d9d9d9);
+    border-left: 3px solid #d9d9d9;
     background: rgba(0, 0, 0, 0.02);
     color: rgba(0, 0, 0, 0.65);
   }
